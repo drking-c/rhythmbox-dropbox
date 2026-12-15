@@ -72,7 +72,7 @@ class DropboxSource(RB.Source):
             label = Gtk.Label(_("Requires authorization for accessing Dropbox..."))
             self.infobar.get_content_area().add(label)
         else:
-            self.top_box.remove(self.infobar)
+            print("already authenticated, loading songs...")
 
         self.dropbox_entry = DropboxEntryType(self.dropcon)
         self.browser = RB.LibraryBrowser.new(shell.props.db, self.dropbox_entry)
@@ -100,6 +100,9 @@ class DropboxSource(RB.Source):
 
         # make the gui visible
         self.show_all()
+        # bei gespeichertem Token: Songs laden, sobald alles aufgebaut ist
+        if self.dropcon.client != None:
+            self.load_songs()
 
     def do_impl_show_entry_popup(self):
         menu = Gtk.Menu.new_from_model(self.__popup)

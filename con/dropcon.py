@@ -1,5 +1,5 @@
 '''
-5th march 2017 sunday
+2026-12-15
 file=dropcon.py   lang=python3.5.2
 frost_23 billy pilgrim has come unstuck in time
 a small library for using dropbox api
@@ -10,6 +10,7 @@ import os
 from dropbox import Dropbox
 from dropbox import Dropbox
 from dropbox.oauth import DropboxOAuth2FlowNoRedirect
+import keyring
 
 # keys
 APP_KEY = '4np8lmnpzci1ho0'
@@ -26,6 +27,12 @@ attributes for class DropCon
  dropbox
 '''
 class DropCon(object):
+    # Ordner in der Dropbox, in dem die Musik liegt
+    MUSIC_FOLDER = '/Musik'
+
+    # Musikformate, die angezeigt werden sollen
+    MUSIC_EXTENSIONS = ('.mp3', '.flac', '.m4a', '.ogg', '.opus', '.wav')
+
     '''
     parameters
         auth_code
@@ -40,6 +47,15 @@ class DropCon(object):
         self.access_token = None
         self.auth_flow = None
         self.userid = None
+        # Access Token aus dem Schlüsselbund laden, falls vorhanden
+        try:
+            token = keyring.get_password('rhythmbox-dropbox', 'dropbox')
+        except Exception:
+            token = None
+        if token:
+            print("using stored access token...")
+            self.access_token = token
+            self.client = Dropbox(token)
 
     '''
     about
@@ -66,6 +82,9 @@ class DropCon(object):
         oauth_result = self.auth_flow.finish(auth_code)
         self.access_token = oauth_result.access_token
         self.client = Dropbox(self.access_token)
+        # Access Token für zukünftige Sitzungen speichern
+        keyring.set_password('rhythmbox-dropbox', 'dropbox', self.access_token)
+
         #self.dropbox = Dropbox(self.access_token)
         '''
         except Exception as e:
@@ -73,6 +92,7 @@ class DropCon(object):
             print('Error: %s' % (e,))
             return
         '''
+
 
     '''
     about
@@ -116,13 +136,29 @@ class DropCon(object):
     '''
     about
         get all songs from the dropbox
-        only gets mp3 files
+        only gets files in MUSIC_FOLDER
+        only gets files with MUSIC_EXTENSIONS
     '''
     def get_all_song_metadata(self):
-        print("getting all song's metada...")
-        search_result = self.client.files_search('', '.mp3')
-        return search_result.matches
+        from dropbox.files import FileMetadata
 
+        class Match:
+            def __init__(self, metadata):
+                self.metadata = metadata
+
+        matches = []
+        result = self.client.files_list_folder(self.MUSIC_FOLDER, recursive=True)
+        while True:
+            for entry in result.entries:
+                if not isinstance(entry, FileMetadata):
+                    continue
+                if entry.path_lower.endswith(self.MUSIC_EXTENSIONS):
+                    matches.append(Match(entry))
+            if not result.has_more:
+                break
+            result = self.client.files_list_folder_continue(result.cursor)
+        print("found %d music files in %s" % (len(matches), self.MUSIC_FOLDER))
+        return matches
     '''
     about
         returns temporary link to the file, whose
