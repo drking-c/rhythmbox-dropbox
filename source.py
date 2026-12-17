@@ -100,9 +100,15 @@ class DropboxSource(RB.Source):
 
         # make the gui visible
         self.show_all()
-        # bei gespeichertem Token: Songs laden, sobald alles aufgebaut ist
+
+        # bei gespeichertem Token: Songs laden, sobald das UI steht
         if self.dropcon.client != None:
-            self.load_songs()
+            GLib.idle_add(self._deferred_load)
+
+    def _deferred_load(self):
+        print("deferred: loading songs now...")
+        self.load_songs()
+        return False   # False = nur einmal ausführen
 
     def do_impl_show_entry_popup(self):
         menu = Gtk.Menu.new_from_model(self.__popup)
